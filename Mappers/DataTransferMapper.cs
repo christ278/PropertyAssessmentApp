@@ -198,4 +198,160 @@ public static class DataTransferMapper
             _ => PropertyClassification.Residential
         };
     }
+
+    private static int MapClassificationId(PropertyClassification classification)
+    {
+        return classification switch
+        {
+            PropertyClassification.Residential => 1,
+            PropertyClassification.Commercial => 2,
+            PropertyClassification.Industrial => 3,
+            PropertyClassification.Agricultural => 4,
+            PropertyClassification.Special => 5,
+            _ => 1
+        };
+    }
+
+    private static int? ParseQuarterNumber(string? quarterText)
+    {
+        if (string.IsNullOrWhiteSpace(quarterText)) return null;
+        foreach (var ch in quarterText)
+        {
+            if (char.IsDigit(ch))
+            {
+                return int.Parse(ch.ToString());
+            }
+        }
+        return null;
+    }
+
+    private static long? TryParseNumericRptin(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var digits = new string(value.Where(char.IsDigit).ToArray());
+        return long.TryParse(digits, out var parsed) ? parsed : null;
+    }
+
+    /// <summary>
+    /// Maps a local TaxDeclaration (with optional Owner and child detail entities) to the PATAS TDNDTO format.
+    /// </summary>
+    public static TDNDTO MapToPatasDto(TaxDeclaration td)
+    {
+        var effYear = td.EffectivityYear;
+        var isExempt = string.Equals(td.Taxability, "Exempt", StringComparison.OrdinalIgnoreCase);
+        var isTaxable = !isExempt;
+        var marketValue = td.MarketValue;
+        var assessedValue = td.AssessedValue;
+        var titleType = td.TitleType ?? string.Empty;
+        var titleNo = td.TitleNo ?? string.Empty;
+
+        return new TDNDTO
+        {
+            TDN = td.TaxDeclarationNumber,
+            TDN1 = td.TaxDeclarationNumber,
+            PIN = td.PropertyIndexNumber,
+            ARPNo = td.PropertyIndexNumber,
+            TransactionCode = td.TransactionCode,
+            Kind = td.Kind.ToString(),
+            PropertyTypeId = (byte)td.Kind,
+
+            // Owner Details
+            RPTIN = TryParseNumericRptin(td.Owner?.RptinNumber) ?? TryParseNumericRptin(td.OwnerTin),
+            DisplayName = td.OwnerName,
+            OwnerAddress = td.OwnerAddress,
+            OwnerTIN = td.OwnerTin,
+            OwnerContactNo = td.OwnerPhone,
+            OwnerEmail = td.OwnerEmail,
+            OwnerGender = td.OwnerSex,
+            OwnerCivilStatus = td.OwnerCivilStatus,
+
+            // Administrator / Beneficial User / Possessor
+            IsAdministrator = td.IsAdministrator,
+            IsBeneficialUser = td.IsBeneficialUser,
+            IsPossessor = td.IsPossessor,
+            PropAdminName = td.AdminPossessorName,
+            PropAdminAddress = td.AdminPossessorAddress,
+            PropAdminContactNo = td.AdminPossessorPhone,
+            AdministratorName = td.AdminPossessorName,
+            AdministratorAddress = td.AdminPossessorAddress,
+            AdministratorContactNo = td.AdminPossessorPhone,
+            AdministratorTin = td.AdminPossessorTin,
+            AdministratorEmail = td.AdminPossessorEmail,
+            AdministratorGender = td.AdminPossessorSex,
+
+            // Location
+            LGUCode = td.ProvinceCity,
+            Province = td.ProvinceCity,
+            DistrictMunicipalityCode = td.Municipality,
+            CityMunicipality = td.Municipality,
+            BarangayCode = td.DistrictOrBarangay,
+            DistrictOrBarangay = td.DistrictOrBarangay,
+            Location = td.StreetNo,
+            PropLocationStreet = td.StreetNo,
+
+            // Title & Cadastral Registration
+            TitleNo = titleNo,
+            TitleType = titleType,
+            TCTNo = titleType.Equals("TCT", StringComparison.OrdinalIgnoreCase) ? titleNo : null,
+            OCTNo = titleType.Equals("OCT", StringComparison.OrdinalIgnoreCase) ? titleNo : null,
+            CLOANo = titleType.Equals("CLOA", StringComparison.OrdinalIgnoreCase) ? titleNo : null,
+            TCTDate = td.DateRegistered,
+            DateRegistered = td.DateRegistered,
+            DateRegistration = td.DateRegistered,
+            CadastralSurveyNo = td.SurveyNo,
+            SurveyNo = td.SurveyNo,
+            LotNo = td.LotNo,
+            BlockNo = td.BlockNo,
+
+            // Valuation & Classification
+            ClassificationId = MapClassificationId(td.Classification),
+            Classification = td.Classification.ToString(),
+            SubClassification = td.SubClassification,
+            ActualUse = td.ActualUse,
+            PropertyTypeAccordUse = td.ActualUse,
+            TotalArea = td.AreaSqMeters,
+            Unit = td.Kind == PropertyKind.Machinery ? "unit" : "sq.m.",
+            UnitValue = td.UnitValue,
+            TotalMarketValue = marketValue,
+            TotalTaxableMarketValue = isTaxable ? marketValue : 0m,
+            TotalAssessedValue = assessedValue,
+            TotalTaxableAssessedValue = isTaxable ? assessedValue : 0m,
+            AssessmentLevelPercent = td.AssessmentLevelPercent,
+
+            // Effectivity & Taxability
+            RevisionYear = effYear,
+            YearEffectivity = effYear,
+            QuarterEffectivity = ParseQuarterNumber(td.EffectivityQuarter),
+            Taxability = isTaxable,
+            Exempted = isExempt,
+            AssessmentBasis = td.TaxabilityBasis,
+
+            // Status & Memoranda
+            IsPending = td.Status == AssessmentStatus.Pending,
+            IsApproved = td.Status == AssessmentStatus.Active,
+            DateApproved = td.DateApproved,
+            IsCancelled = td.Status == AssessmentStatus.Cancelled || td.IsCancelledAndSuperseded,
+            DateCancelled = td.DateCancelled,
+            Memoranda = td.Memoranda,
+
+            // Previous Reference
+            PrevOwner = td.PreviousOwner,
+            DeclarationNo = td.PreviousTdNo,
+
+            // Signatories
+            AppraiseAssessedBy = td.AppraisedByName,
+            DateAppraised = td.DateAppraised,
+            RecomApprovalName = td.RecommendingApprovalName,
+            RecommendingApprovalName = td.RecommendingApprovalName,
+            DateRecommendedApproval = td.DateRecommended,
+            CityMunAssessorName = td.ApprovedByName,
+            DateApprovedByAssessor = td.DateApproved,
+
+            // Sketch & Migration Metadata
+            FloorPlanSketchPath = td.FloorPlanSketchPath,
+            isAlreadyExist = false,
+            MigratedBy = td.EncodedByName,
+            MigratedDate = td.DateEncoded
+        };
+    }
 }

@@ -174,7 +174,7 @@
     bool isAssessmentActive = currentController is "Assessment" or "Owner" or "PropertyAssessmentRequest" or "RequestForInspection";
     bool isRequestsActive = currentController is "PropertyAssessmentRequest" or "RequestForInspection" or "LandHoldingRequest" or "TaxDeclarationRequest" or "TaxMapping" or "RPTReport";
     bool isSidebarRequestsActive = currentController is "LandHoldingRequest" or "TaxDeclarationRequest" or "TaxMapping" or "RPTReport";
-    bool isSettingsActive = currentController is "OrderPayment" or "UserAccount" or "UserRole" or "FileLocation" or "DataTransferUtility" or "LandReference" or "BuildingReference" or "AuditLog" || (currentController == "Workflow" && currentAction == "Settings");
+    bool isSettingsActive = currentController is "OrderPayment" or "UserAccount" or "UserRole" or "FileLocation" or "DataTransferUtility" or "IntegrationAccount" or "LandReference" or "BuildingReference" or "AuditLog" || (currentController == "Workflow" && currentAction == "Settings");
     var userPerms = PermissionService.GetUserPermissionSummary(User);
 
     // Dynamic Module Permission Flags
@@ -558,6 +558,10 @@
                             <a asp-controller="DataTransferUtility" asp-action="Index" class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-xs transition-all hover:bg-emerald-50 dark:hover:bg-stone-800/80 @(currentController == "DataTransferUtility" ? "bg-emerald-100/70 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold" : "text-slate-600 dark:text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400")">
                                 <i data-lucide="arrow-right-left" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
                                 <span>Data Transfer Utility</span>
+                            </a>
+                            <a asp-controller="IntegrationAccount" asp-action="Index" class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-xs transition-all hover:bg-emerald-50 dark:hover:bg-stone-800/80 @(currentController == "IntegrationAccount" ? "bg-emerald-100/70 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold" : "text-slate-600 dark:text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-400")">
+                                <i data-lucide="key-round" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                                <span>Integration Accounts</span>
                             </a>
                         }
                         </div>
@@ -1146,6 +1150,13 @@
                                                         <div>
                                                             <div class="font-bold">Data Transfer Utility</div>
                                                             <div class="text-[10px] text-slate-500 dark:text-stone-400">Legacy migration & batch import</div>
+                                                        </div>
+                                                    </a>
+                                                    <a asp-controller="IntegrationAccount" asp-action="Index" class="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-emerald-50 dark:hover:bg-stone-800/80 @(currentController == "IntegrationAccount" ? "bg-emerald-50 text-emerald-700 dark:bg-stone-800 dark:text-emerald-400 font-bold ring-1 ring-emerald-500/20" : "text-slate-700 dark:text-stone-300")">
+                                                        <i data-lucide="key-round" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                                                        <div>
+                                                            <div class="font-bold">Integration Accounts</div>
+                                                            <div class="text-[10px] text-slate-500 dark:text-stone-400">Company API credentials</div>
                                                         </div>
                                                     </a>
                                                 }

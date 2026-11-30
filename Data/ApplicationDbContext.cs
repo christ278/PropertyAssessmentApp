@@ -81,6 +81,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<MachineryAssessmentLevel> MachineryAssessmentLevels { get; set; } = null!;
     public DbSet<RPTReport> RPTReports { get; set; } = null!;
     public DbSet<TDNPropertyImage> TDNPropertyImages { get; set; } = null!;
+    public DbSet<IntegrationAccount> IntegrationAccounts { get; set; } = null!;
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -98,6 +99,11 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<IntegrationAccount>(entity =>
+        {
+            entity.HasIndex(e => e.Username).IsUnique();
+        });
 
         modelBuilder.Entity<SmsNotificationLog>(entity =>
         {

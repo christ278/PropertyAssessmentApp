@@ -37,6 +37,30 @@ public class JwtPayload
     public long ExpiresAt { get; set; }
 }
 
+public class IntegrationJwtPayload
+{
+    [JsonPropertyName("uid")]
+    public string AccountId { get; set; } = string.Empty;
+
+    [JsonPropertyName("sub")]
+    public string Username { get; set; } = string.Empty;
+
+    [JsonPropertyName("company")]
+    public string Company { get; set; } = string.Empty;
+
+    [JsonPropertyName("tokenType")]
+    public string TokenType { get; set; } = "Integration";
+
+    [JsonPropertyName("iss")]
+    public string Issuer { get; set; } = string.Empty;
+
+    [JsonPropertyName("iat")]
+    public long IssuedAt { get; set; }
+
+    [JsonPropertyName("exp")]
+    public long ExpiresAt { get; set; }
+}
+
 public static class JwtHelper
 {
     private const string DefaultSecretKey = "FAIRTRACK_ASSESSOR_JWT_SECURE_KEY_2026_KORONADAL_CITY_SECRET_KEY_9988";
@@ -138,6 +162,88 @@ public static class JwtHelper
         catch (Exception ex)
         {
             errorMessage = $"Error parsing token payload: {ex.Message}";
+            return false;
+        }
+    }
+
+    public static (string Token, DateTimeOffset ExpiresAt) GenerateIntegrationToken(IntegrationAccount account, string? secretKey = null, int expiryHours = 12)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        var key = string.IsNullOrWhiteSpace(secretKey) ? DefaultSecretKey : secretKey;
+        var now = DateTimeOffset.UtcNow;
+        var exp = now.AddHours(expiryHours);
+
+        var header = new { alg = "HS256", typ = "JWT" };
+        var payload = new IntegrationJwtPayload
+        {
+            AccountId = account.Id.ToString(),
+            Username = account.Username,
+            Company = account.Company,
+            TokenType = "Integration",
+            Issuer = DefaultIssuer,
+            IssuedAt = now.ToUnixTimeSeconds(),
+            ExpiresAt = exp.ToUnixTimeSeconds()
+        };
+
+        string encodedHeader = Base64UrlEncode(JsonSerializer.Serialize(header));
+        string encodedPayload = Base64UrlEncode(JsonSerializer.Serialize(payload));
+        string rawSignature = $"{encodedHeader}.{encodedPayload}";
+        string signature = ComputeHmacSha256(rawSignature, key);
+
+        return ($"{rawSignature}.{signature}", exp);
+    }
+
+    public static bool ValidateIntegrationToken(string? token, out IntegrationJwtPayload? payload, out string errorMessage, string? secretKey = null)
+    {
+        payload = null;
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            errorMessage = "Token is missing or empty.";
+            return false;
+        }
+
+        string[] parts = token.Trim().Split('.');
+        if (parts.Length != 3)
+        {
+            errorMessage = "Invalid JWT structure.";
+            return false;
+        }
+
+        string rawData = $"{parts[0]}.{parts[1]}";
+        var key = string.IsNullOrWhiteSpace(secretKey) ? DefaultSecretKey : secretKey;
+        string expectedSignature = ComputeHmacSha256(rawData, key);
+
+        if (!CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(parts[2]),
+                Encoding.UTF8.GetBytes(expectedSignature)))
+        {
+            errorMessage = "Signature validation failed.";
+            return false;
+        }
+
+        try
+        {
+            payload = JsonSerializer.Deserialize<IntegrationJwtPayload>(Base64UrlDecode(parts[1]));
+            if (payload == null || !string.Equals(payload.TokenType, "Integration", StringComparison.Ordinal))
+            {
+                errorMessage = "Invalid integration token.";
+                return false;
+            }
+
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > payload.ExpiresAt)
+            {
+                errorMessage = "Token has expired.";
+                return false;
+            }
+
+            return true;
+        }
+        catch
+        {
+            errorMessage = "Malformed token payload.";
             return false;
         }
     }
